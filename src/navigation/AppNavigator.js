@@ -3,6 +3,8 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import HomeScreen from '../screens/HomeScreen';
 import NotesScreen from '../screens/NotesScreen';
 import LoginScreen from '../screens/LoginScreen';
+import CreateNoteScreen from '../screens/CreateNoteScreen';
+import NoteDetailScreen from '../screens/NoteDetailScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -14,6 +16,19 @@ export default function AppNavigator({ user }) {
                     <>
                         <Stack.Screen name="Home" component={HomeScreen} />
                         <Stack.Screen name="Notes" component={NotesScreen} />
+
+                        <Stack.Screen
+                            name="CreateNote"
+                            component={CreateNoteScreen}
+                            options={{ title: 'New note' }}
+                        />
+
+                        <Stack.Screen
+                            name="NoteDetail"
+                            component={NoteDetailScreen}
+                            options={{ title: 'Note' }}
+                        />
+
                     </>
                 ) : (
                     <Stack.Screen name="Login" component={LoginScreen} />
