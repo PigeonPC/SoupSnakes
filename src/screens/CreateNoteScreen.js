@@ -12,8 +12,15 @@ export default function CreateNoteScreen({ navigation }) {
         setSaving(true);
 
         try {
-            await createNote(title.trim(), text, auth.currentUser.uid);
-            navigation.goBack();
+            const noteRef = await createNote(
+                title.trim(),
+                text,
+                auth.currentUser.uid
+            );
+
+            navigation.replace('NoteDetail', {
+                noteId: noteRef.id
+            });
         } catch (error) {
             Alert.alert('Error', 'Unable to save note.');
         } finally {

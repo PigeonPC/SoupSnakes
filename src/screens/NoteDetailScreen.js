@@ -6,7 +6,9 @@ import {
     TextInput,
     ActivityIndicator,
     Button,
-    Alert
+    Alert,
+    KeyboardAvoidingView,
+    ScrollView
 } from 'react-native';
 import {
     subscribeToNote,
@@ -15,7 +17,7 @@ import {
 } from '../services/noteService';
 import { auth } from '../firebase';
 import { usePreventRemove } from '@react-navigation/native';
-import { subscribeToItems } from '../services/itemService';
+import Checklist from '../components/Checklist';
 
 export default function NoteDetailScreen({ route, navigation }) {
     const { noteId } = route.params;
@@ -24,13 +26,12 @@ export default function NoteDetailScreen({ route, navigation }) {
     const [draft, setDraft] = useState({});
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
-    const [error, setError] = useState('');
     const [deleting, setDeleting] = useState(false);
-    const [items, setItems] = useState([]);
-    const [itemsLoading, setItemsLoading] = useState(true);
-    const [itemsError, setItemsError] = useState('');
+    const [error, setError] = useState('');
+    const [checklistSaving, setChecklistSaving] = useState(false);
 
     const hasChanges = Object.keys(draft).length > 0;
+    const busy = saving || deleting || checklistSaving;
 
     usePreventRemove(hasChanges, ({ data }) => {
         Alert.alert(
@@ -51,37 +52,17 @@ export default function NoteDetailScreen({ route, navigation }) {
     });
 
     useEffect(() => {
-        const unsubscribe = subscribeToNote(
+        return subscribeToNote(
             noteId,
             (updatedNote) => {
                 setNote(updatedNote);
                 setLoading(false);
             },
-            (error) => {
+            () => {
                 setError('Unable to load note.');
                 setLoading(false);
             }
         );
-
-        return unsubscribe;
-    }, [noteId]);
-
-
-    useEffect(() => {
-        const unsubscribe = subscribeToItems(
-            noteId,
-            (updatedItems) => {
-                setItems(updatedItems);
-                setItemsLoading(false);
-            },
-            (error) => {
-                console.error('Unable to load items:', error);
-                setItemsError('Unable to load checklist.');
-                setItemsLoading(false);
-            }
-        );
-
-        return unsubscribe;
     }, [noteId]);
 
     function changeField(field, value) {
@@ -127,6 +108,7 @@ export default function NoteDetailScreen({ route, navigation }) {
             await updateNote(noteId, changes, auth.currentUser.uid);
             setDraft({});
         } catch (error) {
+            console.error('Unable to save note:', error);
             Alert.alert('Error', 'Unable to save note.');
         } finally {
             setSaving(false);
@@ -155,8 +137,8 @@ export default function NoteDetailScreen({ route, navigation }) {
                                 navigation.goBack();
                             }
                         } catch (error) {
-                            console.error('Delete note error:', error);
-                            Alert.alert('Error', error.message);
+                            console.error('Unable to delete note:', error);
+                            Alert.alert('Error', 'Unable to delete note.');
                         } finally {
                             setDeleting(false);
                         }
@@ -166,16 +148,7 @@ export default function NoteDetailScreen({ route, navigation }) {
         );
     }
 
-    if (deleting) {
-        return (
-            <View style={styles.container}>
-                <ActivityIndicator size="large" />
-                <Text>Deleting note...</Text>
-            </View>
-        );
-    }
-
-    if (loading) {
+    if (loading || deleting) {
         return <ActivityIndicator size="large" />;
     }
 
@@ -191,71 +164,65 @@ export default function NoteDetailScreen({ route, navigation }) {
     const text = draft.text?.value ?? note.text;
 
     return (
-        <View style={styles.container}>
-            <TextInput
-                style={styles.title}
-                value={title}
-                onChangeText={(value) => changeField('title', value)}
-                placeholder="Title"
-                editable={!saving}
-            />
+        <KeyboardAvoidingView
+            style={styles.screen}
+            behavior="padding"
+        >
+            <ScrollView
+                contentContainerStyle={styles.container}
+                keyboardShouldPersistTaps="handled"
+            >
+                <TextInput
+                    style={styles.title}
+                    value={title}
+                    onChangeText={(value) => changeField('title', value)}
+                    placeholder="Title"
+                    editable={!saving}
+                />
 
-            <TextInput
-                style={styles.text}
-                value={text}
-                onChangeText={(value) => changeField('text', value)}
-                placeholder="Write your note..."
-                multiline
-                textAlignVertical="top"
-                editable={!saving}
-            />
+                <TextInput
+                    style={styles.text}
+                    value={text}
+                    onChangeText={(value) => changeField('text', value)}
+                    placeholder="Write your note..."
+                    multiline
+                    textAlignVertical="top"
+                    editable={!saving}
+                />
 
-            <View style={styles.checklist}>
-                {itemsLoading ? (
-                    <ActivityIndicator size="small" />
-                ) : itemsError ? (
-                    <Text>{itemsError}</Text>
-                ) : (
-                    items.map((item) => (
-                        <View key={item.id} style={styles.item}>
-                            <Text style={styles.checkbox}>
-                                {item.checked ? '☑' : '☐'}
-                            </Text>
+                <Checklist
+                    noteId={noteId}
+                    busy={busy}
+                    onSavingChange={setChecklistSaving}
+                />
 
-                            <Text
-                                style={[
-                                    styles.itemText,
-                                    item.checked && styles.checkedText
-                                ]}
-                            >
-                                {item.text}
-                            </Text>
-                        </View>
-                    ))
-                )}
-            </View>
+                {checklistSaving && <Text>Updating checklist...</Text>}
 
-            <Button
-                title={saving ? 'Saving...' : 'Save'}
-                onPress={handleSave}
-                disabled={saving || !hasChanges || !title.trim()}
-            />
+                <Button
+                    title={saving ? 'Saving...' : 'Save'}
+                    onPress={handleSave}
+                    disabled={busy || !hasChanges || !title.trim()}
+                />
 
-            <Button
-                title="Delete note"
-                color="#c62828"
-                onPress={handleDelete}
-                disabled={saving || deleting || hasChanges}
-            />
-        </View>
+                <Button
+                    title="Delete note"
+                    color="#c62828"
+                    onPress={handleDelete}
+                    disabled={busy || hasChanges}
+                />
+            </ScrollView>
+        </KeyboardAvoidingView>
     );
 }
 
 const styles = StyleSheet.create({
-    container: {
+    screen: {
         flex: 1,
-        padding: 20,
         backgroundColor: '#fff',
+    },
+    container: {
+        flexGrow: 1,
+        padding: 20,
         gap: 16,
     },
     title: {
@@ -267,24 +234,5 @@ const styles = StyleSheet.create({
         fontSize: 16,
         minHeight: 200,
         padding: 0,
-    },
-    checklist: {
-        gap: 8,
-    },
-    item: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-    },
-    checkbox: {
-        fontSize: 24,
-    },
-    itemText: {
-        flex: 1,
-        fontSize: 16,
-    },
-    checkedText: {
-        textDecorationLine: 'line-through',
-        color: '#888',
     },
 });
