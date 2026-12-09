@@ -15,6 +15,7 @@ import {
 } from '../services/noteService';
 import { auth } from '../firebase';
 import { usePreventRemove } from '@react-navigation/native';
+import { subscribeToItems } from '../services/itemService';
 
 export default function NoteDetailScreen({ route, navigation }) {
     const { noteId } = route.params;
@@ -25,6 +26,9 @@ export default function NoteDetailScreen({ route, navigation }) {
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
     const [deleting, setDeleting] = useState(false);
+    const [items, setItems] = useState([]);
+    const [itemsLoading, setItemsLoading] = useState(true);
+    const [itemsError, setItemsError] = useState('');
 
     const hasChanges = Object.keys(draft).length > 0;
 
@@ -56,6 +60,24 @@ export default function NoteDetailScreen({ route, navigation }) {
             (error) => {
                 setError('Unable to load note.');
                 setLoading(false);
+            }
+        );
+
+        return unsubscribe;
+    }, [noteId]);
+
+
+    useEffect(() => {
+        const unsubscribe = subscribeToItems(
+            noteId,
+            (updatedItems) => {
+                setItems(updatedItems);
+                setItemsLoading(false);
+            },
+            (error) => {
+                console.error('Unable to load items:', error);
+                setItemsError('Unable to load checklist.');
+                setItemsLoading(false);
             }
         );
 
@@ -188,6 +210,31 @@ export default function NoteDetailScreen({ route, navigation }) {
                 editable={!saving}
             />
 
+            <View style={styles.checklist}>
+                {itemsLoading ? (
+                    <ActivityIndicator size="small" />
+                ) : itemsError ? (
+                    <Text>{itemsError}</Text>
+                ) : (
+                    items.map((item) => (
+                        <View key={item.id} style={styles.item}>
+                            <Text style={styles.checkbox}>
+                                {item.checked ? '☑' : '☐'}
+                            </Text>
+
+                            <Text
+                                style={[
+                                    styles.itemText,
+                                    item.checked && styles.checkedText
+                                ]}
+                            >
+                                {item.text}
+                            </Text>
+                        </View>
+                    ))
+                )}
+            </View>
+
             <Button
                 title={saving ? 'Saving...' : 'Save'}
                 onPress={handleSave}
@@ -220,5 +267,24 @@ const styles = StyleSheet.create({
         fontSize: 16,
         minHeight: 200,
         padding: 0,
+    },
+    checklist: {
+        gap: 8,
+    },
+    item: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+    },
+    checkbox: {
+        fontSize: 24,
+    },
+    itemText: {
+        flex: 1,
+        fontSize: 16,
+    },
+    checkedText: {
+        textDecorationLine: 'line-through',
+        color: '#888',
     },
 });
