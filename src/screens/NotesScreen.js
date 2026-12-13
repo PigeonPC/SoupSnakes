@@ -11,7 +11,14 @@ import {
     Pressable
 } from 'react-native';
 
-import { Search, Plus, Check } from 'lucide-react-native';
+import {
+    Search,
+    Plus,
+    Check,
+    ChevronDown,
+    ChevronUp
+} from 'lucide-react-native';
+
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { subscribeToNotes } from '../services/noteService';
@@ -20,11 +27,13 @@ import { colors } from '../theme/colors';
 
 export default function NotesScreen({ navigation }) {
     const insets = useSafeAreaInsets();
+
     const [notes, setNotes] = useState(null);
     const [tags, setTags] = useState(null);
     const [search, setSearch] = useState('');
     const [selectedTagId, setSelectedTagId] = useState(null);
     const [error, setError] = useState('');
+    const [tagsExpanded, setTagsExpanded] = useState(false);
 
     useEffect(() => {
         const unsubscribeNotes = subscribeToNotes(
@@ -80,6 +89,49 @@ export default function NotesScreen({ navigation }) {
         return matchesSearch && matchesTag;
     });
 
+    const activeTag = tags.find((tag) => tag.id === activeTagId);
+
+    const visibleTags = activeTag
+        ? [
+            activeTag,
+            ...tags.filter((tag) => tag.id !== activeTagId).slice(0, 1)
+        ]
+        : tags.slice(0, 2);
+
+    const hiddenTags = tags.filter(
+        (tag) => !visibleTags.some((visible) => visible.id === tag.id)
+    );
+
+    function renderTagFilter(tag) {
+        return (
+            <Pressable
+                key={tag.id}
+                style={[
+                    styles.filter,
+                    { backgroundColor: tag.color }
+                ]}
+                onPress={() => setSelectedTagId(
+                    activeTagId === tag.id ? null : tag.id
+                )}
+                accessibilityRole="button"
+                accessibilityState={{
+                    selected: activeTagId === tag.id
+                }}
+            >
+                {activeTagId === tag.id && (
+                    <Check size={15} color={colors.text} />
+                )}
+
+                <Text
+                    style={styles.filterText}
+                    numberOfLines={1}
+                >
+                    {tag.name}
+                </Text>
+            </Pressable>
+        );
+    }
+
     return (
         <View style={styles.container}>
 
@@ -99,13 +151,8 @@ export default function NotesScreen({ navigation }) {
                 />
             </View>
 
-            <View>
-                <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    keyboardShouldPersistTaps="handled"
-                    contentContainerStyle={styles.filters}
-                >
+            <View style={styles.filterSection}>
+                <View style={styles.filters}>
                     <Pressable
                         style={[
                             styles.filter,
@@ -125,33 +172,37 @@ export default function NotesScreen({ navigation }) {
                         </Text>
                     </Pressable>
 
-                    {tags.map((tag) => (
+                    {visibleTags.map(renderTagFilter)}
+
+                    {hiddenTags.length > 0 && (
                         <Pressable
-                            key={tag.id}
-                            style={[
-                                styles.filter,
-                                { backgroundColor: tag.color }
-                            ]}
-                            onPress={() => setSelectedTagId(
-                                activeTagId === tag.id ? null : tag.id
-                            )}
+                            style={styles.filter}
+                            onPress={() => setTagsExpanded(!tagsExpanded)}
                             accessibilityRole="button"
+                            accessibilityLabel="Show or hide more tags"
                             accessibilityState={{
-                                selected: activeTagId === tag.id
+                                expanded: tagsExpanded
                             }}
                         >
-                            {activeTagId === tag.id && (
-                                <Check
+                            <Text style={styles.filterText}>
+                                {tagsExpanded
+                                    ? 'Less'
+                                    : `+${hiddenTags.length}`}
+                            </Text>
+
+                            {tagsExpanded ? (
+                                <ChevronUp
+                                    size={15}
+                                    color={colors.text}
+                                />
+                            ) : (
+                                <ChevronDown
                                     size={15}
                                     color={colors.text}
                                 />
                             )}
-
-                            <Text style={styles.filterText}>
-                                {tag.name}
-                            </Text>
                         </Pressable>
-                    ))}
+                    )}
 
                     <Pressable
                         style={styles.tagButton}
@@ -161,7 +212,17 @@ export default function NotesScreen({ navigation }) {
                     >
                         <Plus size={21} color={colors.text} />
                     </Pressable>
-                </ScrollView>
+                </View>
+
+                {tagsExpanded && hiddenTags.length > 0 && (
+                    <ScrollView
+                        style={styles.expandedTags}
+                        contentContainerStyle={styles.filters}
+                        keyboardShouldPersistTaps="handled"
+                    >
+                        {hiddenTags.map(renderTagFilter)}
+                    </ScrollView>
+                )}
             </View>
 
             <FlatList
@@ -176,13 +237,7 @@ export default function NotesScreen({ navigation }) {
                 renderItem={({ item }) => (
                     <View style={styles.noteShadow}>
                         <Pressable
-                            style={[
-                                styles.note,
-                                {
-                                    backgroundColor:
-                                        item.color ?? colors.surface
-                                }
-                            ]}
+                            style={styles.note}
                             onPress={() => navigation.navigate(
                                 'NoteDetail',
                                 { noteId: item.id }
@@ -289,11 +344,17 @@ const styles = StyleSheet.create({
         color: colors.text,
         paddingVertical: 10,
     },
+    filterSection: {
+        gap: 8,
+    },
     filters: {
         flexDirection: 'row',
+        flexWrap: 'wrap',
         alignItems: 'center',
         gap: 8,
-        paddingVertical: 2,
+    },
+    expandedTags: {
+        maxHeight: 150,
     },
     filter: {
         flexDirection: 'row',
@@ -305,11 +366,13 @@ const styles = StyleSheet.create({
         borderColor: colors.border,
         borderRadius: 10,
         gap: 5,
+        maxWidth: 140,
     },
     filterText: {
         fontSize: 14,
         fontWeight: '500',
         color: colors.text,
+        flexShrink: 1,
     },
     activeAll: {
         backgroundColor: colors.text,
@@ -347,6 +410,7 @@ const styles = StyleSheet.create({
     note: {
         flex: 1,
         minHeight: 112,
+        backgroundColor: colors.surface,
         padding: 12,
         borderWidth: 1.5,
         borderColor: colors.border,

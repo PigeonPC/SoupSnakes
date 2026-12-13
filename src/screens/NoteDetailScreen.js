@@ -1,5 +1,5 @@
 
-import { useState, useEffect, useLayoutEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 
 import {
     StyleSheet,
@@ -13,7 +13,8 @@ import {
     ScrollView
 } from 'react-native';
 
-import { Trash2 } from 'lucide-react-native';
+import { Trash2, Check } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
     subscribeToNote,
@@ -30,6 +31,7 @@ import { colors } from '../theme/colors';
 
 export default function NoteDetailScreen({ route, navigation }) {
     const { noteId } = route.params;
+    const insets = useSafeAreaInsets();
 
     const [note, setNote] = useState(null);
     const [titleDraft, setTitleDraft] = useState(null);
@@ -45,6 +47,8 @@ export default function NoteDetailScreen({ route, navigation }) {
 
     const title = titleDraft ?? note?.title ?? '';
     const text = textDraft ?? note?.text ?? '';
+
+    const saveDisabled = busy || !hasChanges || !title.trim();
 
     usePreventRemove(hasChanges, ({ data }) => {
         Alert.alert(
@@ -78,8 +82,8 @@ export default function NoteDetailScreen({ route, navigation }) {
         );
     }, [noteId]);
 
-    const handleSave = useCallback(async () => {
-        if (!note) {
+    async function handleSave() {
+        if (!note || saveDisabled) {
             return;
         }
 
@@ -108,42 +112,7 @@ export default function NoteDetailScreen({ route, navigation }) {
         } finally {
             setSaving(false);
         }
-    }, [noteId, note, titleDraft, textDraft]);
-
-    useLayoutEffect(() => {
-        const disabled = busy || !hasChanges || !title.trim();
-
-        navigation.setOptions({
-            headerRight: () => (
-                note && !loading && !deleting && !error ? (
-                    <Pressable
-                        style={[
-                            styles.saveButton,
-                            disabled && styles.disabled
-                        ]}
-                        onPress={handleSave}
-                        disabled={disabled}
-                        accessibilityRole="button"
-                    >
-                        <Text style={styles.saveText}>
-                            {saving ? 'Saving...' : 'Save'}
-                        </Text>
-                    </Pressable>
-                ) : null
-            )
-        });
-    }, [
-        navigation,
-        note,
-        loading,
-        deleting,
-        error,
-        busy,
-        hasChanges,
-        title,
-        saving,
-        handleSave
-    ]);
+    }
 
     function handleDelete() {
         Alert.alert(
@@ -202,13 +171,11 @@ export default function NoteDetailScreen({ route, navigation }) {
             behavior="padding"
         >
             <ScrollView
+                style={styles.scroll}
                 contentContainerStyle={styles.container}
                 keyboardShouldPersistTaps="handled"
             >
-                <View style={[
-                    styles.note,
-                    { backgroundColor: note.color ?? colors.surface }
-                ]}>
+                <View style={styles.note}>
                     <TextInput
                         style={styles.title}
                         value={title}
@@ -272,6 +239,50 @@ export default function NoteDetailScreen({ route, navigation }) {
                     </Text>
                 </Pressable>
             </ScrollView>
+
+            <View style={[
+                styles.footer,
+                { paddingBottom: insets.bottom + 16 }
+            ]}>
+                <View style={[
+                    styles.saveShadow,
+                    saveDisabled && styles.inactiveShadow
+                ]}>
+                    <Pressable
+                        style={[
+                            styles.saveButton,
+                            saveDisabled && styles.inactiveSaveButton
+                        ]}
+                        onPress={handleSave}
+                        disabled={saveDisabled}
+                        accessibilityRole="button"
+                        accessibilityState={{ disabled: saveDisabled }}
+                    >
+                        {saving ? (
+                            <>
+                                <ActivityIndicator
+                                    size="small"
+                                    color={colors.text}
+                                />
+                                <Text style={styles.saveText}>
+                                    Saving...
+                                </Text>
+                            </>
+                        ) : !hasChanges && !busy ? (
+                            <>
+                                <Check size={20} color={colors.text} />
+                                <Text style={styles.saveText}>
+                                    Saved
+                                </Text>
+                            </>
+                        ) : (
+                            <Text style={styles.saveText}>
+                                {contentSaving ? 'Updating...' : 'Save changes'}
+                            </Text>
+                        )}
+                    </Pressable>
+                </View>
+            </View>
         </KeyboardAvoidingView>
     );
 }
@@ -280,6 +291,9 @@ const styles = StyleSheet.create({
     screen: {
         flex: 1,
         backgroundColor: colors.background,
+    },
+    scroll: {
+        flex: 1,
     },
     container: {
         flexGrow: 1,
@@ -294,6 +308,7 @@ const styles = StyleSheet.create({
         padding: 20,
     },
     note: {
+        backgroundColor: colors.surface,
         borderWidth: 1.5,
         borderColor: colors.border,
         borderRadius: 14,
@@ -318,16 +333,38 @@ const styles = StyleSheet.create({
         backgroundColor: colors.border,
         opacity: 0.15,
     },
+    footer: {
+        paddingHorizontal: 16,
+        paddingTop: 12,
+        backgroundColor: colors.background,
+    },
+    saveShadow: {
+        backgroundColor: colors.border,
+        borderRadius: 12,
+        paddingRight: 3,
+        paddingBottom: 4,
+    },
     saveButton: {
+        flexDirection: 'row',
         backgroundColor: colors.primary,
-        borderWidth: 1.5,
+        borderWidth: 2,
         borderColor: colors.border,
-        borderRadius: 9,
-        paddingHorizontal: 18,
-        paddingVertical: 8,
+        borderRadius: 12,
+        minHeight: 50,
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 12,
+        gap: 8,
+    },
+    inactiveShadow: {
+        backgroundColor: 'transparent',
+    },
+    inactiveSaveButton: {
+        backgroundColor: colors.surface,
+        borderWidth: 1.5,
     },
     saveText: {
-        fontSize: 15,
+        fontSize: 16,
         fontWeight: '600',
         color: colors.text,
     },
