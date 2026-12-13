@@ -1,14 +1,31 @@
-import { useState } from 'react';
-import { StyleSheet, View, TextInput, Button, Alert } from 'react-native';
+
+import { useState, useLayoutEffect, useCallback } from 'react';
+
+import {
+    StyleSheet,
+    View,
+    Text,
+    TextInput,
+    Pressable,
+    Alert,
+    KeyboardAvoidingView,
+    ScrollView
+} from 'react-native';
+
 import { createNote } from '../services/noteService';
 import { auth } from '../firebase';
+import { colors } from '../theme/colors';
 
 export default function CreateNoteScreen({ navigation }) {
     const [title, setTitle] = useState('');
     const [text, setText] = useState('');
     const [saving, setSaving] = useState(false);
 
-    async function handleSave() {
+    const handleSave = useCallback(async () => {
+        if (saving || !title.trim()) {
+            return;
+        }
+
         setSaving(true);
 
         try {
@@ -26,50 +43,111 @@ export default function CreateNoteScreen({ navigation }) {
         } finally {
             setSaving(false);
         }
-    }
+    }, [title, text, saving, navigation]);
+
+    useLayoutEffect(() => {
+        const disabled = saving || !title.trim();
+
+        navigation.setOptions({
+            headerRight: () => (
+                <Pressable
+                    style={[
+                        styles.saveButton,
+                        disabled && styles.disabled
+                    ]}
+                    onPress={handleSave}
+                    disabled={disabled}
+                    accessibilityRole="button"
+                >
+                    <Text style={styles.saveText}>
+                        {saving ? 'Saving...' : 'Save'}
+                    </Text>
+                </Pressable>
+            )
+        });
+    }, [navigation, handleSave, saving, title]);
 
     return (
-        <View style={styles.container}>
-            <TextInput
-                style={styles.titleInput}
-                placeholder="Title"
-                value={title}
-                onChangeText={setTitle}
-            />
+        <KeyboardAvoidingView
+            style={styles.screen}
+            behavior="padding"
+        >
+            <ScrollView
+                contentContainerStyle={styles.container}
+                keyboardShouldPersistTaps="handled"
+            >
+                <View style={styles.note}>
+                    <TextInput
+                        style={styles.title}
+                        placeholder="Title"
+                        placeholderTextColor="#8C8075"
+                        value={title}
+                        onChangeText={setTitle}
+                        editable={!saving}
+                        multiline
+                    />
 
-            <TextInput
-                style={styles.textInput}
-                placeholder="Write your note..."
-                value={text}
-                onChangeText={setText}
-                multiline
-                textAlignVertical="top"
-            />
-
-            <Button
-                title={saving ? 'Saving...' : 'Save'}
-                onPress={handleSave}
-                disabled={saving || !title.trim()}
-            />
-        </View>
+                    <TextInput
+                        style={styles.text}
+                        placeholder="Write your note..."
+                        placeholderTextColor="#8C8075"
+                        value={text}
+                        onChangeText={setText}
+                        multiline
+                        textAlignVertical="top"
+                        editable={!saving}
+                    />
+                </View>
+            </ScrollView>
+        </KeyboardAvoidingView>
     );
 }
 
 const styles = StyleSheet.create({
-    container: {
+    screen: {
         flex: 1,
-        padding: 20,
+        backgroundColor: colors.background,
+    },
+    container: {
+        flexGrow: 1,
+        padding: 16,
         gap: 16,
-        backgroundColor: '#fff',
     },
-    titleInput: {
-        fontSize: 24,
-        fontWeight: 'bold',
-        padding: 8,
+    note: {
+        backgroundColor: colors.surface,
+        borderWidth: 1.5,
+        borderColor: colors.border,
+        borderRadius: 14,
+        padding: 16,
+        gap: 14,
     },
-    textInput: {
+    title: {
+        fontSize: 26,
+        fontWeight: '600',
+        color: colors.text,
+        padding: 0,
+    },
+    text: {
         fontSize: 16,
-        minHeight: 200,
-        padding: 8,
+        lineHeight: 24,
+        minHeight: 90,
+        color: colors.text,
+        padding: 0,
+    },
+    saveButton: {
+        backgroundColor: colors.primary,
+        borderWidth: 1.5,
+        borderColor: colors.border,
+        borderRadius: 9,
+        paddingHorizontal: 18,
+        paddingVertical: 8,
+    },
+    saveText: {
+        fontSize: 15,
+        fontWeight: '600',
+        color: colors.text,
+    },
+    disabled: {
+        opacity: 0.45,
     },
 });

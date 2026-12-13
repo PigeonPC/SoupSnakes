@@ -13,6 +13,8 @@ import {
     setTagSelected
 } from '../services/tagService';
 import { auth } from '../firebase';
+import { Plus, Check } from 'lucide-react-native';
+import { colors } from '../theme/colors';
 
 export default function TagPicker({
     noteId,
@@ -71,6 +73,7 @@ export default function TagPicker({
         ? tags
         : tags.filter((tag) => tagIds.includes(tag.id));
 
+
     return (
         <View style={styles.container}>
             <View style={styles.tags}>
@@ -85,7 +88,7 @@ export default function TagPicker({
                                 {
                                     backgroundColor: selected
                                         ? tag.color
-                                        : '#f2f2f2'
+                                        : colors.surface
                                 }
                             ]}
                             onPress={() => handleToggleTag(tag.id)}
@@ -93,26 +96,40 @@ export default function TagPicker({
                             accessibilityRole="checkbox"
                             accessibilityState={{ checked: selected }}
                         >
-                            <Text>
-                                {expanded && selected ? '✓ ' : ''}
+                            {expanded && selected && (
+                                <Check size={14} color={colors.text} />
+                            )}
+
+                            <Text style={styles.tagText}>
                                 {tag.name}
                             </Text>
                         </Pressable>
                     );
                 })}
+
+                <Pressable
+                    style={styles.toggleButton}
+                    onPress={() => setExpanded(!expanded)}
+                    disabled={busy}
+                    accessibilityRole="button"
+                    accessibilityLabel={expanded ? 'Done' : 'Select tags'}
+                >
+                    {expanded ? (
+                        <Check size={18} color={colors.text} />
+                    ) : (
+                        <Plus size={18} color={colors.text} />
+                    )}
+                </Pressable>
             </View>
 
             {expanded && tags.length === 0 && (
-                <Text>Create tags from the tag overview.</Text>
+                <Text style={styles.tagText}>
+                    Create tags from the tag overview.
+                </Text>
             )}
-
-            <Button
-                title={expanded ? 'Done' : '+ Tags'}
-                onPress={() => setExpanded(!expanded)}
-                disabled={busy}
-            />
         </View>
     );
+
 }
 
 const styles = StyleSheet.create({
@@ -122,11 +139,27 @@ const styles = StyleSheet.create({
     tags: {
         flexDirection: 'row',
         flexWrap: 'wrap',
-        gap: 8,
+        alignItems: 'center',
+        gap: 6,
     },
     tag: {
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 16,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 8,
+        borderWidth: 1,
+        borderColor: colors.border,
+    },
+    tagText: {
+        fontSize: 13,
+        color: colors.text,
+    },
+    toggleButton: {
+        width: 36,
+        height: 36,
+        justifyContent: 'center',
+        alignItems: 'center',
     },
 });

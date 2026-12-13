@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+
+import { useState, useEffect, useLayoutEffect, useCallback } from 'react';
 
 import {
     StyleSheet,
@@ -6,11 +7,13 @@ import {
     Text,
     TextInput,
     ActivityIndicator,
-    Button,
+    Pressable,
     Alert,
     KeyboardAvoidingView,
     ScrollView
 } from 'react-native';
+
+import { Trash2 } from 'lucide-react-native';
 
 import {
     subscribeToNote,
@@ -19,11 +22,11 @@ import {
 } from '../services/noteService';
 
 import { auth } from '../firebase';
-
 import { usePreventRemove } from '@react-navigation/native';
 
 import Checklist from '../components/Checklist';
 import TagPicker from '../components/TagPicker';
+import { colors } from '../theme/colors';
 
 export default function NoteDetailScreen({ route, navigation }) {
     const { noteId } = route.params;
@@ -39,6 +42,9 @@ export default function NoteDetailScreen({ route, navigation }) {
 
     const hasChanges = titleDraft !== null || textDraft !== null;
     const busy = saving || deleting || contentSaving;
+
+    const title = titleDraft ?? note?.title ?? '';
+    const text = textDraft ?? note?.text ?? '';
 
     usePreventRemove(hasChanges, ({ data }) => {
         Alert.alert(
@@ -72,7 +78,11 @@ export default function NoteDetailScreen({ route, navigation }) {
         );
     }, [noteId]);
 
-    async function handleSave() {
+    const handleSave = useCallback(async () => {
+        if (!note) {
+            return;
+        }
+
         const changes = {};
 
         if (titleDraft !== null && titleDraft.trim() !== note.title) {
@@ -98,7 +108,42 @@ export default function NoteDetailScreen({ route, navigation }) {
         } finally {
             setSaving(false);
         }
-    }
+    }, [noteId, note, titleDraft, textDraft]);
+
+    useLayoutEffect(() => {
+        const disabled = busy || !hasChanges || !title.trim();
+
+        navigation.setOptions({
+            headerRight: () => (
+                note && !loading && !deleting && !error ? (
+                    <Pressable
+                        style={[
+                            styles.saveButton,
+                            disabled && styles.disabled
+                        ]}
+                        onPress={handleSave}
+                        disabled={disabled}
+                        accessibilityRole="button"
+                    >
+                        <Text style={styles.saveText}>
+                            {saving ? 'Saving...' : 'Save'}
+                        </Text>
+                    </Pressable>
+                ) : null
+            )
+        });
+    }, [
+        navigation,
+        note,
+        loading,
+        deleting,
+        error,
+        busy,
+        hasChanges,
+        title,
+        saving,
+        handleSave
+    ]);
 
     function handleDelete() {
         Alert.alert(
@@ -134,19 +179,22 @@ export default function NoteDetailScreen({ route, navigation }) {
     }
 
     if (loading || deleting) {
-        return <ActivityIndicator size="large" />;
+        return (
+            <View style={styles.centered}>
+                <ActivityIndicator size="large" color={colors.text} />
+            </View>
+        );
     }
 
-    if (error) {
-        return <Text>{error}</Text>;
+    if (error || !note) {
+        return (
+            <View style={styles.centered}>
+                <Text style={styles.message}>
+                    {error || 'Note not found.'}
+                </Text>
+            </View>
+        );
     }
-
-    if (!note) {
-        return <Text>Note not found.</Text>;
-    }
-
-    const title = titleDraft ?? note.title;
-    const text = textDraft ?? note.text;
 
     return (
         <KeyboardAvoidingView
@@ -157,55 +205,72 @@ export default function NoteDetailScreen({ route, navigation }) {
                 contentContainerStyle={styles.container}
                 keyboardShouldPersistTaps="handled"
             >
-                <TextInput
-                    style={styles.title}
-                    value={title}
-                    onChangeText={(value) =>
-                        setTitleDraft(value === note.title ? null : value)
-                    }
-                    placeholder="Title"
-                    editable={!saving}
-                />
+                <View style={[
+                    styles.note,
+                    { backgroundColor: note.color ?? colors.surface }
+                ]}>
+                    <TextInput
+                        style={styles.title}
+                        value={title}
+                        onChangeText={(value) =>
+                            setTitleDraft(value === note.title ? null : value)
+                        }
+                        placeholder="Title"
+                        placeholderTextColor="#8C8075"
+                        editable={!saving}
+                        multiline
+                    />
 
-                <TagPicker
-                    noteId={noteId}
-                    tagIds={note.tagIds}
-                    busy={busy}
-                    onSavingChange={setContentSaving}
-                />
+                    <TagPicker
+                        noteId={noteId}
+                        tagIds={note.tagIds}
+                        busy={busy}
+                        onSavingChange={setContentSaving}
+                    />
 
-                <TextInput
-                    style={styles.text}
-                    value={text}
-                    onChangeText={(value) =>
-                        setTextDraft(value === note.text ? null : value)
-                    }
-                    placeholder="Write your note..."
-                    multiline
-                    textAlignVertical="top"
-                    editable={!saving}
-                />
+                    <TextInput
+                        style={styles.text}
+                        value={text}
+                        onChangeText={(value) =>
+                            setTextDraft(value === note.text ? null : value)
+                        }
+                        placeholder="Write your note..."
+                        placeholderTextColor="#8C8075"
+                        multiline
+                        textAlignVertical="top"
+                        editable={!saving}
+                    />
 
-                <Checklist
-                    noteId={noteId}
-                    busy={busy}
-                    onSavingChange={setContentSaving}
-                />
+                    <View style={styles.divider} />
 
-                {contentSaving && <Text>Updating note...</Text>}
+                    <Checklist
+                        noteId={noteId}
+                        busy={busy}
+                        onSavingChange={setContentSaving}
+                    />
+                </View>
 
-                <Button
-                    title={saving ? 'Saving...' : 'Save'}
-                    onPress={handleSave}
-                    disabled={busy || !hasChanges || !title.trim()}
-                />
+                {contentSaving && (
+                    <Text style={styles.message}>
+                        Updating note...
+                    </Text>
+                )}
 
-                <Button
-                    title="Delete note"
-                    color="#c62828"
+                <Pressable
+                    style={[
+                        styles.deleteButton,
+                        (busy || hasChanges) && styles.disabled
+                    ]}
                     onPress={handleDelete}
                     disabled={busy || hasChanges}
-                />
+                    accessibilityRole="button"
+                >
+                    <Trash2 size={17} color="#A83F36" />
+
+                    <Text style={styles.deleteText}>
+                        Delete note
+                    </Text>
+                </Pressable>
             </ScrollView>
         </KeyboardAvoidingView>
     );
@@ -214,21 +279,76 @@ export default function NoteDetailScreen({ route, navigation }) {
 const styles = StyleSheet.create({
     screen: {
         flex: 1,
-        backgroundColor: '#fff',
+        backgroundColor: colors.background,
     },
     container: {
         flexGrow: 1,
-        padding: 20,
+        padding: 16,
         gap: 16,
     },
+    centered: {
+        flex: 1,
+        backgroundColor: colors.background,
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 20,
+    },
+    note: {
+        borderWidth: 1.5,
+        borderColor: colors.border,
+        borderRadius: 14,
+        padding: 16,
+        gap: 14,
+    },
     title: {
-        fontSize: 24,
-        fontWeight: 'bold',
+        fontSize: 26,
+        fontWeight: '600',
+        color: colors.text,
         padding: 0,
     },
     text: {
         fontSize: 16,
-        minHeight: 200,
+        lineHeight: 24,
+        minHeight: 90,
+        color: colors.text,
         padding: 0,
+    },
+    divider: {
+        height: 1,
+        backgroundColor: colors.border,
+        opacity: 0.15,
+    },
+    saveButton: {
+        backgroundColor: colors.primary,
+        borderWidth: 1.5,
+        borderColor: colors.border,
+        borderRadius: 9,
+        paddingHorizontal: 18,
+        paddingVertical: 8,
+    },
+    saveText: {
+        fontSize: 15,
+        fontWeight: '600',
+        color: colors.text,
+    },
+    disabled: {
+        opacity: 0.45,
+    },
+    deleteButton: {
+        flexDirection: 'row',
+        justifyContent: 'center',
+        alignItems: 'center',
+        alignSelf: 'center',
+        gap: 8,
+        padding: 12,
+    },
+    deleteText: {
+        fontSize: 14,
+        color: '#A83F36',
+    },
+    message: {
+        color: colors.text,
+        fontSize: 14,
+        textAlign: 'center',
     },
 });

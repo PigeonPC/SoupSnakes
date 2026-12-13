@@ -4,7 +4,6 @@ import {
     Text,
     TextInput,
     Pressable,
-    Button,
     Alert,
     ActivityIndicator,
     ScrollView,
@@ -18,16 +17,21 @@ import {
 } from '../services/tagService';
 import { auth } from '../firebase';
 
-const colors = [
-    '#F5C2C7',
-    '#C8DDB5',
-    '#F5D99A',
-    '#BCD9EE',
-    '#D9C5EC',
-    '#E3D5C5'
+import { Plus, Pencil, Trash2, Check } from 'lucide-react-native';
+import { colors } from '../theme/colors';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+const tagColors = [
+    colors.yellow,
+    colors.pink,
+    colors.green,
+    colors.primary,
+    '#F4B184',
+    '#C5B9E4',
 ];
 
 export default function TagsScreen() {
+    const insets = useSafeAreaInsets();
     const [tags, setTags] = useState([]);
     const [form, setForm] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -115,29 +119,42 @@ export default function TagsScreen() {
         );
     }
 
+
     if (loading) {
-        return <ActivityIndicator size="large" />;
+        return (
+            <View style={styles.centered}>
+                <ActivityIndicator size="large" color={colors.text} />
+            </View>
+        );
     }
 
     if (error) {
-        return <Text>{error}</Text>;
+        return (
+            <View style={styles.centered}>
+                <Text style={styles.message}>{error}</Text>
+            </View>
+        );
     }
 
     return (
         <ScrollView
             style={styles.screen}
-            contentContainerStyle={styles.container}
+            contentContainerStyle={[
+                styles.container,
+                { paddingBottom: insets.bottom + 16 }
+            ]}
             keyboardShouldPersistTaps="handled"
         >
             {form ? (
                 <View style={styles.editor}>
-                    <Text>
+                    <Text style={styles.editorTitle}>
                         {form.id ? 'Edit tag' : 'New tag'}
                     </Text>
 
                     <TextInput
                         style={styles.input}
                         placeholder="Tag name..."
+                        placeholderTextColor="#8C8075"
                         value={form.name}
                         onChangeText={(name) =>
                             setForm({ ...form, name })
@@ -146,14 +163,18 @@ export default function TagsScreen() {
                         maxLength={40}
                     />
 
-                    <View style={styles.colors}>
-                        {colors.map((option) => (
+                    <View style={styles.colorOptions}>
+                        {(tagColors.includes(form.color)
+                            ? tagColors
+                            : [...tagColors, form.color]
+                        ).map((option) => (
                             <Pressable
                                 key={option}
                                 style={[
                                     styles.color,
                                     { backgroundColor: option },
-                                    form.color === option && styles.selectedColor
+                                    form.color === option &&
+                                    styles.selectedColor
                                 ]}
                                 onPress={() =>
                                     setForm({ ...form, color: option })
@@ -164,32 +185,67 @@ export default function TagsScreen() {
                                 accessibilityState={{
                                     selected: form.color === option
                                 }}
-                            />
+                            >
+                                {form.color === option && (
+                                    <Check
+                                        size={18}
+                                        color={colors.text}
+                                    />
+                                )}
+                            </Pressable>
                         ))}
                     </View>
 
-                    <Button
-                        title={saving ? 'Saving...' : 'Save tag'}
-                        onPress={handleSaveTag}
-                        disabled={saving || !form.name.trim()}
-                    />
+                    <View style={styles.actions}>
+                        <Pressable
+                            style={[
+                                styles.primaryButton,
+                                styles.saveButton,
+                                (saving || !form.name.trim()) &&
+                                styles.disabled
+                            ]}
+                            onPress={handleSaveTag}
+                            disabled={saving || !form.name.trim()}
+                            accessibilityRole="button"
+                        >
+                            <Text style={styles.buttonText}>
+                                {saving ? 'Saving...' : 'Save tag'}
+                            </Text>
+                        </Pressable>
 
-                    <Button
-                        title="Cancel"
-                        onPress={() => setForm(null)}
-                        disabled={saving}
-                    />
+                        <Pressable
+                            style={styles.cancelButton}
+                            onPress={() => setForm(null)}
+                            disabled={saving}
+                            accessibilityRole="button"
+                        >
+                            <Text style={styles.buttonText}>
+                                Cancel
+                            </Text>
+                        </Pressable>
+                    </View>
                 </View>
             ) : (
-                <Button
-                    title="New tag"
+                <Pressable
+                    style={styles.primaryButton}
                     onPress={() => setForm({
                         name: '',
-                        color: colors[0]
+                        color: tagColors[0]
                     })}
                     disabled={saving}
-                />
+                    accessibilityRole="button"
+                >
+                    <Plus size={22} color={colors.text} />
+
+                    <Text style={styles.buttonText}>
+                        New tag
+                    </Text>
+                </Pressable>
             )}
+
+            <Text style={styles.sectionTitle}>
+                Your tags
+            </Text>
 
             {tags.map((tag) => (
                 <View key={tag.id} style={styles.tag}>
@@ -204,77 +260,173 @@ export default function TagsScreen() {
                         {tag.name}
                     </Text>
 
-                    <Button
-                        title="Edit"
+                    <Pressable
+                        style={[
+                            styles.iconButton,
+                            (saving || form !== null) &&
+                            styles.disabled
+                        ]}
                         onPress={() => setForm(tag)}
                         disabled={saving || form !== null}
-                    />
+                        accessibilityRole="button"
+                        accessibilityLabel={`Edit ${tag.name}`}
+                    >
+                        <Pencil size={19} color={colors.text} />
+                    </Pressable>
 
-                    <Button
-                        title="Delete"
-                        color="#c62828"
+                    <Pressable
+                        style={[
+                            styles.iconButton,
+                            (saving || form !== null) &&
+                            styles.disabled
+                        ]}
                         onPress={() => handleDeleteTag(tag)}
                         disabled={saving || form !== null}
-                    />
+                        accessibilityRole="button"
+                        accessibilityLabel={`Delete ${tag.name}`}
+                    >
+                        <Trash2 size={19} color="#A83F36" />
+                    </Pressable>
                 </View>
             ))}
 
             {tags.length === 0 && (
-                <Text>No tags yet.</Text>
+                <Text style={styles.message}>
+                    No tags yet.
+                </Text>
             )}
         </ScrollView>
     );
 }
 
+
+
 const styles = StyleSheet.create({
     screen: {
         flex: 1,
-        backgroundColor: '#fff',
+        backgroundColor: colors.background,
     },
     container: {
         padding: 16,
-        gap: 16,
-    },
-    editor: {
         gap: 12,
     },
-    input: {
-        borderBottomWidth: 1,
-        borderColor: '#ccc',
-        padding: 8,
-        fontSize: 16,
+    centered: {
+        flex: 1,
+        backgroundColor: colors.background,
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 20,
     },
-    colors: {
+    editor: {
+        backgroundColor: colors.surface,
+        borderWidth: 1.5,
+        borderColor: colors.border,
+        borderRadius: 14,
+        padding: 16,
+        gap: 16,
+    },
+    editorTitle: {
+        fontSize: 20,
+        fontWeight: '600',
+        color: colors.text,
+    },
+    input: {
+        borderWidth: 1.5,
+        borderColor: colors.border,
+        borderRadius: 9,
+        padding: 12,
+        fontSize: 16,
+        color: colors.text,
+    },
+    colorOptions: {
         flexDirection: 'row',
         flexWrap: 'wrap',
+        alignItems: 'center',
         gap: 10,
     },
     color: {
-        width: 30,
-        height: 30,
-        borderRadius: 15,
-        borderWidth: 2,
-        borderColor: 'transparent',
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        borderWidth: 1,
+        borderColor: colors.border,
+        justifyContent: 'center',
+        alignItems: 'center',
     },
     selectedColor: {
-        borderColor: '#333',
+        borderWidth: 2,
+    },
+    actions: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+    },
+    primaryButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: colors.primary,
+        borderWidth: 2,
+        borderColor: colors.border,
+        borderRadius: 10,
+        padding: 12,
+        minHeight: 48,
+        gap: 8,
+    },
+    saveButton: {
+        flex: 1,
+    },
+    cancelButton: {
+        padding: 12,
+    },
+    buttonText: {
+        fontSize: 16,
+        fontWeight: '500',
+        color: colors.text,
+    },
+    sectionTitle: {
+        fontSize: 18,
+        fontWeight: '600',
+        color: colors.text,
+        marginTop: 12,
+        marginBottom: 2,
     },
     tag: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 12,
+        gap: 10,
         padding: 12,
-        backgroundColor: '#f5f5f5',
-        borderRadius: 8,
+        backgroundColor: colors.surface,
+        borderWidth: 1.5,
+        borderColor: colors.border,
+        borderRadius: 10,
     },
     tagColor: {
-        width: 24,
-        height: 24,
-        borderRadius: 12,
+        width: 26,
+        height: 26,
+        borderRadius: 13,
+        borderWidth: 1,
+        borderColor: colors.border,
     },
     tagName: {
         flex: 1,
         fontSize: 16,
+        color: colors.text,
+        fontWeight: '500',
+    },
+    iconButton: {
+        width: 44,
+        height: 44,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    disabled: {
+        opacity: 0.45,
+    },
+    message: {
+        fontSize: 15,
+        color: colors.text,
+        textAlign: 'center',
+        padding: 16,
     },
 });
-

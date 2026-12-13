@@ -17,6 +17,9 @@ import {
     deleteItem
 } from '../services/itemService';
 
+import { Square, SquareCheck, Trash2, Plus, X } from 'lucide-react-native';
+import { colors } from '../theme/colors';
+
 import { auth } from '../firebase';
 
 export default function Checklist({ noteId, busy, onSavingChange }) {
@@ -131,6 +134,7 @@ export default function Checklist({ noteId, busy, onSavingChange }) {
         return <Text>{error}</Text>;
     }
 
+
     return (
         <View style={styles.container}>
             {items.map((item) => (
@@ -138,7 +142,10 @@ export default function Checklist({ noteId, busy, onSavingChange }) {
                     {editingItem?.id === item.id ? (
                         <>
                             <TextInput
-                                style={styles.itemContent}
+                                style={[
+                                    styles.itemContent,
+                                    styles.editInput
+                                ]}
                                 value={editingItem.text}
                                 onChangeText={(text) =>
                                     setEditingItem({ ...editingItem, text })
@@ -149,11 +156,14 @@ export default function Checklist({ noteId, busy, onSavingChange }) {
                                 autoFocus
                             />
 
-                            <Button
-                                title="Cancel"
+                            <Pressable
+                                style={styles.iconButton}
                                 onPress={() => setEditingItem(null)}
                                 disabled={busy}
-                            />
+                                accessibilityLabel="Cancel editing"
+                            >
+                                <X size={20} color={colors.text} />
+                            </Pressable>
                         </>
                     ) : (
                         <>
@@ -169,9 +179,11 @@ export default function Checklist({ noteId, busy, onSavingChange }) {
                                 accessibilityState={{ checked: item.checked }}
                                 accessibilityHint="Long press to edit"
                             >
-                                <Text style={styles.checkbox}>
-                                    {item.checked ? '☑' : '☐'}
-                                </Text>
+                                {item.checked ? (
+                                    <SquareCheck size={22} color={colors.text} />
+                                ) : (
+                                    <Square size={22} color={colors.text} />
+                                )}
 
                                 <Text style={[
                                     styles.itemText,
@@ -181,51 +193,84 @@ export default function Checklist({ noteId, busy, onSavingChange }) {
                                 </Text>
                             </Pressable>
 
-                            <Button
-                                title="Delete"
-                                color="#c62828"
+                            <Pressable
+                                style={styles.iconButton}
                                 onPress={() => handleDeleteItem(item.id)}
                                 disabled={busy || editingItem !== null}
-                            />
+                                accessibilityLabel={`Delete ${item.text}`}
+                            >
+                                <Trash2 size={17} color="#9B7162" />
+                            </Pressable>
                         </>
                     )}
                 </View>
             ))}
 
-            <TextInput
-                value={newItemText}
-                onChangeText={setNewItemText}
-                placeholder="New list item..."
-                onSubmitEditing={handleAddItem}
-                returnKeyType="send"
-                submitBehavior="submit"
-            />
+            <View style={styles.newItem}>
+                <Plus size={20} color="#827469" />
 
+                <TextInput
+                    style={styles.newItemInput}
+                    value={newItemText}
+                    onChangeText={setNewItemText}
+                    placeholder="New list item..."
+                    placeholderTextColor="#827469"
+                    onSubmitEditing={handleAddItem}
+                    returnKeyType="send"
+                    submitBehavior="submit"
+                    editable={!busy}
+                />
+            </View>
         </View>
     );
+
 }
 
 const styles = StyleSheet.create({
     container: {
-        gap: 8,
+        gap: 4,
     },
     item: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 12,
-    },
-    checkbox: {
-        fontSize: 24,
+        gap: 10,
+        minHeight: 42,
     },
     itemText: {
         flex: 1,
         fontSize: 16,
+        color: colors.text,
     },
     checkedText: {
         textDecorationLine: 'line-through',
-        color: '#888',
+        color: '#827469',
     },
     itemContent: {
         flex: 1,
+    },
+    iconButton: {
+        width: 40,
+        height: 44,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    editInput: {
+        fontSize: 16,
+        color: colors.text,
+        borderBottomWidth: 1,
+        borderColor: colors.border,
+        paddingVertical: 8,
+    },
+    newItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+    },
+    newItemInput: {
+        flex: 1,
+        fontSize: 16,
+        color: colors.text,
+        minHeight: 44,
+        paddingVertical: 8,
     },
 });

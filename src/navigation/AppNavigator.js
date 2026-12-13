@@ -59,6 +59,10 @@ export default function AppNavigator({ user }) {
                     },
                     headerTintColor: colors.text,
                     headerShadowVisible: false,
+                    headerTitleStyle: {
+                        fontFamily: 'LilitaOne',
+                        fontSize: 24,
+                    },
                 }}
             >
                 {user ? (
@@ -91,6 +95,7 @@ export default function AppNavigator({ user }) {
                     <Stack.Screen
                         name="Login"
                         component={LoginScreen}
+                        options={{ headerShown: false }}
                     />
                 )}
             </Stack.Navigator>
