@@ -5,6 +5,7 @@ import NotesScreen from '../screens/NotesScreen';
 import LoginScreen from '../screens/LoginScreen';
 import CreateNoteScreen from '../screens/CreateNoteScreen';
 import NoteDetailScreen from '../screens/NoteDetailScreen';
+import TagsScreen from '../screens/TagsScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -27,6 +28,12 @@ export default function AppNavigator({ user }) {
                             name="NoteDetail"
                             component={NoteDetailScreen}
                             options={{ title: 'Note' }}
+                        />
+
+                        <Stack.Screen
+                            name="Tags"
+                            component={TagsScreen}
+                            options={{ title: 'Manage tags' }}
                         />
 
                     </>

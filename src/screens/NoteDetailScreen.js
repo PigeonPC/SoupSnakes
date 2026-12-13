@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+
 import {
     StyleSheet,
     View,
@@ -18,8 +19,11 @@ import {
 } from '../services/noteService';
 
 import { auth } from '../firebase';
+
 import { usePreventRemove } from '@react-navigation/native';
+
 import Checklist from '../components/Checklist';
+import TagPicker from '../components/TagPicker';
 
 export default function NoteDetailScreen({ route, navigation }) {
     const { noteId } = route.params;
@@ -31,10 +35,10 @@ export default function NoteDetailScreen({ route, navigation }) {
     const [saving, setSaving] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const [error, setError] = useState('');
-    const [checklistSaving, setChecklistSaving] = useState(false);
+    const [contentSaving, setContentSaving] = useState(false);
 
     const hasChanges = titleDraft !== null || textDraft !== null;
-    const busy = saving || deleting || checklistSaving;
+    const busy = saving || deleting || contentSaving;
 
     usePreventRemove(hasChanges, ({ data }) => {
         Alert.alert(
@@ -163,6 +167,13 @@ export default function NoteDetailScreen({ route, navigation }) {
                     editable={!saving}
                 />
 
+                <TagPicker
+                    noteId={noteId}
+                    tagIds={note.tagIds}
+                    busy={busy}
+                    onSavingChange={setContentSaving}
+                />
+
                 <TextInput
                     style={styles.text}
                     value={text}
@@ -178,10 +189,10 @@ export default function NoteDetailScreen({ route, navigation }) {
                 <Checklist
                     noteId={noteId}
                     busy={busy}
-                    onSavingChange={setChecklistSaving}
+                    onSavingChange={setContentSaving}
                 />
 
-                {checklistSaving && <Text>Updating checklist...</Text>}
+                {contentSaving && <Text>Updating note...</Text>}
 
                 <Button
                     title={saving ? 'Saving...' : 'Save'}
