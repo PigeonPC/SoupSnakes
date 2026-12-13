@@ -10,11 +10,13 @@ import {
     KeyboardAvoidingView,
     ScrollView
 } from 'react-native';
+
 import {
     subscribeToNote,
     updateNote,
     deleteNote
 } from '../services/noteService';
+
 import { auth } from '../firebase';
 import { usePreventRemove } from '@react-navigation/native';
 import Checklist from '../components/Checklist';
@@ -23,14 +25,15 @@ export default function NoteDetailScreen({ route, navigation }) {
     const { noteId } = route.params;
 
     const [note, setNote] = useState(null);
-    const [draft, setDraft] = useState({});
+    const [titleDraft, setTitleDraft] = useState(null);
+    const [textDraft, setTextDraft] = useState(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const [error, setError] = useState('');
     const [checklistSaving, setChecklistSaving] = useState(false);
 
-    const hasChanges = Object.keys(draft).length > 0;
+    const hasChanges = titleDraft !== null || textDraft !== null;
     const busy = saving || deleting || checklistSaving;
 
     usePreventRemove(hasChanges, ({ data }) => {
@@ -65,48 +68,26 @@ export default function NoteDetailScreen({ route, navigation }) {
         );
     }, [noteId]);
 
-    function changeField(field, value) {
-        setDraft((currentDraft) => {
-            const initialValue =
-                currentDraft[field]?.initialValue ?? note[field];
-
-            const nextDraft = { ...currentDraft };
-
-            if (value === initialValue) {
-                delete nextDraft[field];
-            } else {
-                nextDraft[field] = {
-                    initialValue: initialValue,
-                    value: value
-                };
-            }
-
-            return nextDraft;
-        });
-    }
-
     async function handleSave() {
         const changes = {};
 
-        if (draft.title &&
-            draft.title.value.trim() !== draft.title.initialValue) {
-            changes.title = draft.title.value.trim();
+        if (titleDraft !== null && titleDraft.trim() !== note.title) {
+            changes.title = titleDraft.trim();
         }
 
-        if (draft.text) {
-            changes.text = draft.text.value;
-        }
-
-        if (Object.keys(changes).length === 0) {
-            setDraft({});
-            return;
+        if (textDraft !== null && textDraft !== note.text) {
+            changes.text = textDraft;
         }
 
         setSaving(true);
 
         try {
-            await updateNote(noteId, changes, auth.currentUser.uid);
-            setDraft({});
+            if (Object.keys(changes).length > 0) {
+                await updateNote(noteId, changes, auth.currentUser.uid);
+            }
+
+            setTitleDraft(null);
+            setTextDraft(null);
         } catch (error) {
             console.error('Unable to save note:', error);
             Alert.alert('Error', 'Unable to save note.');
@@ -160,8 +141,8 @@ export default function NoteDetailScreen({ route, navigation }) {
         return <Text>Note not found.</Text>;
     }
 
-    const title = draft.title?.value ?? note.title;
-    const text = draft.text?.value ?? note.text;
+    const title = titleDraft ?? note.title;
+    const text = textDraft ?? note.text;
 
     return (
         <KeyboardAvoidingView
@@ -175,7 +156,9 @@ export default function NoteDetailScreen({ route, navigation }) {
                 <TextInput
                     style={styles.title}
                     value={title}
-                    onChangeText={(value) => changeField('title', value)}
+                    onChangeText={(value) =>
+                        setTitleDraft(value === note.title ? null : value)
+                    }
                     placeholder="Title"
                     editable={!saving}
                 />
@@ -183,7 +166,9 @@ export default function NoteDetailScreen({ route, navigation }) {
                 <TextInput
                     style={styles.text}
                     value={text}
-                    onChangeText={(value) => changeField('text', value)}
+                    onChangeText={(value) =>
+                        setTextDraft(value === note.text ? null : value)
+                    }
                     placeholder="Write your note..."
                     multiline
                     textAlignVertical="top"

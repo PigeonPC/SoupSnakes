@@ -9,12 +9,14 @@ import {
     Alert,
     StyleSheet
 } from 'react-native';
+
 import {
     subscribeToItems,
     addItem,
-    updateItemChecked,
+    updateItem,
     deleteItem
 } from '../services/itemService';
+
 import { auth } from '../firebase';
 
 export default function Checklist({ noteId, busy, onSavingChange }) {
@@ -22,6 +24,7 @@ export default function Checklist({ noteId, busy, onSavingChange }) {
     const [newItemText, setNewItemText] = useState('');
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
+    const [editingItem, setEditingItem] = useState(null);
 
     useEffect(() => {
         return subscribeToItems(
@@ -41,7 +44,7 @@ export default function Checklist({ noteId, busy, onSavingChange }) {
     async function handleAddItem() {
         const text = newItemText.trim();
 
-        if (!text) {
+        if (busy || !text) {
             return;
         }
 
@@ -50,13 +53,14 @@ export default function Checklist({ noteId, busy, onSavingChange }) {
             : items[items.length - 1].position + 1;
 
         onSavingChange(true);
+        setNewItemText('');
 
         try {
             await addItem(noteId, text, position, auth.currentUser.uid);
-            setNewItemText('');
         } catch (error) {
             console.error('Unable to add item:', error);
-            Alert.alert('Error', 'Unable to add item.');
+            setNewItemText((current) => current || text);
+            Alert.alert('Error', `Unable to add "${text}".`);
         } finally {
             onSavingChange(false);
         }
@@ -66,15 +70,41 @@ export default function Checklist({ noteId, busy, onSavingChange }) {
         onSavingChange(true);
 
         try {
-            await updateItemChecked(
+            await updateItem(
                 noteId,
                 item.id,
-                !item.checked,
+                { checked: !item.checked },
                 auth.currentUser.uid
             );
         } catch (error) {
             console.error('Unable to update item:', error);
             Alert.alert('Error', 'Unable to update item.');
+        } finally {
+            onSavingChange(false);
+        }
+    }
+
+    async function handleSaveItem() {
+        const text = editingItem.text.trim();
+
+        if (busy || !text) {
+            return;
+        }
+
+        onSavingChange(true);
+
+        try {
+            await updateItem(
+                noteId,
+                editingItem.id,
+                { text: text },
+                auth.currentUser.uid
+            );
+
+            setEditingItem(null);
+        } catch (error) {
+            console.error('Unable to edit item:', error);
+            Alert.alert('Error', 'Unable to edit item.');
         } finally {
             onSavingChange(false);
         }
@@ -105,31 +135,60 @@ export default function Checklist({ noteId, busy, onSavingChange }) {
         <View style={styles.container}>
             {items.map((item) => (
                 <View key={item.id} style={styles.item}>
-                    <Pressable
-                        style={[styles.item, styles.itemContent]}
-                        onPress={() => handleToggleItem(item)}
-                        disabled={busy}
-                        accessibilityRole="checkbox"
-                        accessibilityState={{ checked: item.checked }}
-                    >
-                        <Text style={styles.checkbox}>
-                            {item.checked ? '☑' : '☐'}
-                        </Text>
+                    {editingItem?.id === item.id ? (
+                        <>
+                            <TextInput
+                                style={styles.itemContent}
+                                value={editingItem.text}
+                                onChangeText={(text) =>
+                                    setEditingItem({ ...editingItem, text })
+                                }
+                                onSubmitEditing={handleSaveItem}
+                                returnKeyType="done"
+                                editable={!busy}
+                                autoFocus
+                            />
 
-                        <Text style={[
-                            styles.itemText,
-                            item.checked && styles.checkedText
-                        ]}>
-                            {item.text}
-                        </Text>
-                    </Pressable>
+                            <Button
+                                title="Cancel"
+                                onPress={() => setEditingItem(null)}
+                                disabled={busy}
+                            />
+                        </>
+                    ) : (
+                        <>
+                            <Pressable
+                                style={[styles.item, styles.itemContent]}
+                                onPress={() => handleToggleItem(item)}
+                                onLongPress={() => setEditingItem({
+                                    id: item.id,
+                                    text: item.text
+                                })}
+                                disabled={busy || editingItem !== null}
+                                accessibilityRole="checkbox"
+                                accessibilityState={{ checked: item.checked }}
+                                accessibilityHint="Long press to edit"
+                            >
+                                <Text style={styles.checkbox}>
+                                    {item.checked ? '☑' : '☐'}
+                                </Text>
 
-                    <Button
-                        title="Delete"
-                        color="#c62828"
-                        onPress={() => handleDeleteItem(item.id)}
-                        disabled={busy}
-                    />
+                                <Text style={[
+                                    styles.itemText,
+                                    item.checked && styles.checkedText
+                                ]}>
+                                    {item.text}
+                                </Text>
+                            </Pressable>
+
+                            <Button
+                                title="Delete"
+                                color="#c62828"
+                                onPress={() => handleDeleteItem(item.id)}
+                                disabled={busy || editingItem !== null}
+                            />
+                        </>
+                    )}
                 </View>
             ))}
 
@@ -137,14 +196,11 @@ export default function Checklist({ noteId, busy, onSavingChange }) {
                 value={newItemText}
                 onChangeText={setNewItemText}
                 placeholder="New list item..."
-                editable={!busy}
+                onSubmitEditing={handleAddItem}
+                returnKeyType="send"
+                submitBehavior="submit"
             />
 
-            <Button
-                title="Add item"
-                onPress={handleAddItem}
-                disabled={busy || !newItemText.trim()}
-            />
         </View>
     );
 }
@@ -170,6 +226,6 @@ const styles = StyleSheet.create({
         color: '#888',
     },
     itemContent: {
-    flex: 1,
-},
+        flex: 1,
+    },
 });

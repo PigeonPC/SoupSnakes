@@ -7,7 +7,8 @@ import {
     orderBy,
     doc,
     updateDoc,
-    deleteDoc
+    getDocsFromServer,
+    runTransaction
 } from 'firebase/firestore';
 import { database } from '../firebase';
 
@@ -67,6 +68,21 @@ export async function updateNote(noteId, changes, userId) {
 
 export async function deleteNote(noteId) {
     const noteRef = doc(notesRef, noteId);
+    const itemsRef = collection(noteRef, 'items');
 
-    await deleteDoc(noteRef);
+    await runTransaction(database, async (transaction) => {
+        const noteSnapshot = await transaction.get(noteRef);
+
+        if (!noteSnapshot.exists()) {
+            return;
+        }
+
+        const itemsSnapshot = await getDocsFromServer(itemsRef);
+
+        itemsSnapshot.forEach((item) => {
+            transaction.delete(item.ref);
+        });
+
+        transaction.delete(noteRef);
+    });
 }

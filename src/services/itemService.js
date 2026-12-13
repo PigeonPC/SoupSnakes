@@ -10,10 +10,18 @@ import {
 } from 'firebase/firestore';
 import { database } from '../firebase';
 
+const notesRef = collection(database, 'rooms', 'soupsnakes', 'notes');
+
+function updateNoteMetadata(batch, noteRef, userId) {
+    batch.update(noteRef, {
+        updatedBy: userId,
+        updatedAt: serverTimestamp()
+    });
+}
+
 export function subscribeToItems(noteId, onItemsChanged, onError) {
-    const itemsRef = collection(
-        database, 'rooms', 'soupsnakes', 'notes', noteId, 'items'
-    );
+    const noteRef = doc(notesRef, noteId);
+    const itemsRef = collection(noteRef, 'items');
 
     const itemsQuery = query(
         itemsRef,
@@ -31,32 +39,8 @@ export function subscribeToItems(noteId, onItemsChanged, onError) {
     }, onError);
 }
 
-export async function updateItemChecked(noteId, itemId, checked, userId) {
-    const noteRef = doc(
-        database, 'rooms', 'soupsnakes', 'notes', noteId
-    );
-
-    const itemRef = doc(noteRef, 'items', itemId);
-
-    const batch = writeBatch(database);
-
-    batch.update(itemRef, {
-        checked: checked
-    });
-
-    batch.update(noteRef, {
-        updatedBy: userId,
-        updatedAt: serverTimestamp()
-    });
-
-    await batch.commit();
-}
-
 export async function addItem(noteId, text, position, userId) {
-    const noteRef = doc(
-        database, 'rooms', 'soupsnakes', 'notes', noteId
-    );
-
+    const noteRef = doc(notesRef, noteId);
     const itemRef = doc(collection(noteRef, 'items'));
     const batch = writeBatch(database);
 
@@ -66,28 +50,29 @@ export async function addItem(noteId, text, position, userId) {
         position: position
     });
 
-    batch.update(noteRef, {
-        updatedBy: userId,
-        updatedAt: serverTimestamp()
-    });
+    updateNoteMetadata(batch, noteRef, userId);
+
+    await batch.commit();
+}
+
+export async function updateItem(noteId, itemId, changes, userId) {
+    const noteRef = doc(notesRef, noteId);
+    const itemRef = doc(noteRef, 'items', itemId);
+    const batch = writeBatch(database);
+
+    batch.update(itemRef, changes);
+    updateNoteMetadata(batch, noteRef, userId);
 
     await batch.commit();
 }
 
 export async function deleteItem(noteId, itemId, userId) {
-    const noteRef = doc(
-        database, 'rooms', 'soupsnakes', 'notes', noteId
-    );
-
+    const noteRef = doc(notesRef, noteId);
     const itemRef = doc(noteRef, 'items', itemId);
     const batch = writeBatch(database);
 
     batch.delete(itemRef);
-
-    batch.update(noteRef, {
-        updatedBy: userId,
-        updatedAt: serverTimestamp()
-    });
+    updateNoteMetadata(batch, noteRef, userId);
 
     await batch.commit();
 }
