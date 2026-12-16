@@ -119,14 +119,6 @@ Implementeret med JavaScript, React Native, Expo (SDK 58 ifølge package.json), 
 
 Fælles rum, medlemskontrol, underliggende listeelementer, tagrelationer, atomiske opdateringer og samtidighedsprincipper er projektspecifikke udvidelser af undervisningens grundprincipper.
 
-### Kilder i projektet
-
-- Mobile Development React Native Exam.pdf: eksamensform og faglige emner.
-- Mobiludvikling React Native efterår 2026.pdf: bl.a. uge 38–40, 43 og 47.
-- Firebase CRUD.pdf: CRUD og onSnapshot.
-- 8 Login.pdf: Firebase Authentication.
-- Jon_Eikholm_21_React_Native_kodeeksempler.pdf: komponenter, state, navigation og Firebase.
-
 ## 6. Afsluttende afprøvning
 
 Appen er afprøvet på fysisk Android-mobil og Android Studio-emulator under udviklingen. Den afsluttende manuelle gennemgang omfatter almindelig CRUD, synkronisering, listeelementer, tagadministration, søgning, noteinformation og sletning. Rules Playground blev brugt til at kontrollere get og delete på en note for uautentificeret bruger, ikke-medlem og medlem. Samtidig tilknytning af forskellige tags blev også afprøvet.
