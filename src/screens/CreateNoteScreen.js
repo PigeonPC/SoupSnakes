@@ -1,5 +1,4 @@
-
-import { useState, useLayoutEffect, useCallback } from 'react';
+import { useState } from 'react';
 
 import {
     StyleSheet,
@@ -9,20 +8,27 @@ import {
     Pressable,
     Alert,
     KeyboardAvoidingView,
-    ScrollView
+    ScrollView,
+    Platform,
+    ActivityIndicator
 } from 'react-native';
 
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createNote } from '../services/noteService';
 import { auth } from '../firebase';
 import { colors } from '../theme/colors';
 
 export default function CreateNoteScreen({ navigation }) {
+    const insets = useSafeAreaInsets();
+
     const [title, setTitle] = useState('');
     const [text, setText] = useState('');
     const [saving, setSaving] = useState(false);
 
-    const handleSave = useCallback(async () => {
-        if (saving || !title.trim()) {
+    const saveDisabled = saving || !title.trim();
+
+    async function handleSave() {
+        if (saveDisabled) {
             return;
         }
 
@@ -43,36 +49,15 @@ export default function CreateNoteScreen({ navigation }) {
         } finally {
             setSaving(false);
         }
-    }, [title, text, saving, navigation]);
-
-    useLayoutEffect(() => {
-        const disabled = saving || !title.trim();
-
-        navigation.setOptions({
-            headerRight: () => (
-                <Pressable
-                    style={[
-                        styles.saveButton,
-                        disabled && styles.disabled
-                    ]}
-                    onPress={handleSave}
-                    disabled={disabled}
-                    accessibilityRole="button"
-                >
-                    <Text style={styles.saveText}>
-                        {saving ? 'Saving...' : 'Save'}
-                    </Text>
-                </Pressable>
-            )
-        });
-    }, [navigation, handleSave, saving, title]);
+    }
 
     return (
         <KeyboardAvoidingView
             style={styles.screen}
-            behavior="padding"
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
             <ScrollView
+                style={styles.scroll}
                 contentContainerStyle={styles.container}
                 keyboardShouldPersistTaps="handled"
             >
@@ -99,6 +84,43 @@ export default function CreateNoteScreen({ navigation }) {
                     />
                 </View>
             </ScrollView>
+
+            <View style={[
+                styles.footer,
+                { paddingBottom: insets.bottom + 16 }
+            ]}>
+                <View style={[
+                    styles.saveShadow,
+                    saveDisabled && styles.inactiveShadow
+                ]}>
+                    <Pressable
+                        style={[
+                            styles.saveButton,
+                            saveDisabled && styles.inactiveSaveButton
+                        ]}
+                        onPress={handleSave}
+                        disabled={saveDisabled}
+                        accessibilityRole="button"
+                        accessibilityState={{ disabled: saveDisabled }}
+                    >
+                        {saving ? (
+                            <>
+                                <ActivityIndicator
+                                    size="small"
+                                    color={colors.text}
+                                />
+                                <Text style={styles.saveText}>
+                                    Saving...
+                                </Text>
+                            </>
+                        ) : (
+                            <Text style={styles.saveText}>
+                                Save note
+                            </Text>
+                        )}
+                    </Pressable>
+                </View>
+            </View>
         </KeyboardAvoidingView>
     );
 }
@@ -107,6 +129,9 @@ const styles = StyleSheet.create({
     screen: {
         flex: 1,
         backgroundColor: colors.background,
+    },
+    scroll: {
+        flex: 1,
     },
     container: {
         flexGrow: 1,
@@ -134,20 +159,40 @@ const styles = StyleSheet.create({
         color: colors.text,
         padding: 0,
     },
+    footer: {
+        paddingHorizontal: 16,
+        paddingTop: 12,
+        backgroundColor: colors.background,
+    },
+    saveShadow: {
+        backgroundColor: colors.border,
+        borderRadius: 12,
+        overflow: 'hidden',
+        paddingRight: 3,
+        paddingBottom: 4,
+    },
     saveButton: {
+        flexDirection: 'row',
         backgroundColor: colors.primary,
-        borderWidth: 1.5,
+        borderWidth: 2,
         borderColor: colors.border,
-        borderRadius: 9,
-        paddingHorizontal: 18,
-        paddingVertical: 8,
+        borderRadius: 12,
+        minHeight: 50,
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 12,
+        gap: 8,
+    },
+    inactiveShadow: {
+        backgroundColor: 'transparent',
+    },
+    inactiveSaveButton: {
+        backgroundColor: colors.surface,
+        borderWidth: 1.5,
     },
     saveText: {
-        fontSize: 15,
+        fontSize: 16,
         fontWeight: '600',
         color: colors.text,
-    },
-    disabled: {
-        opacity: 0.45,
     },
 });

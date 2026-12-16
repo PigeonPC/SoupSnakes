@@ -10,10 +10,11 @@ import {
     Pressable,
     Alert,
     KeyboardAvoidingView,
-    ScrollView
+    ScrollView,
+    Platform,
 } from 'react-native';
 
-import { Trash2, Check } from 'lucide-react-native';
+import { Trash2, Check, } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -21,6 +22,7 @@ import {
     updateNote,
     deleteNote
 } from '../services/noteService';
+import { getUserDisplayName } from '../services/userService';
 
 import { auth } from '../firebase';
 import { usePreventRemove } from '@react-navigation/native';
@@ -41,6 +43,7 @@ export default function NoteDetailScreen({ route, navigation }) {
     const [deleting, setDeleting] = useState(false);
     const [error, setError] = useState('');
     const [contentSaving, setContentSaving] = useState(false);
+    const [noteInfo, setNoteInfo] = useState(null);
 
     const hasChanges = titleDraft !== null || textDraft !== null;
     const busy = saving || deleting || contentSaving;
@@ -82,6 +85,46 @@ export default function NoteDetailScreen({ route, navigation }) {
         );
     }, [noteId]);
 
+    const createdById = note?.createdBy;
+    const updatedById = note?.updatedBy;
+
+    useEffect(() => {
+        if (!createdById || !updatedById) {
+            return;
+        }
+
+        let active = true;
+
+        setNoteInfo(null);
+
+        async function loadNoteInfo() {
+            try {
+                const createdBy = await getUserDisplayName(createdById);
+
+                const updatedBy = updatedById === createdById
+                    ? createdBy
+                    : await getUserDisplayName(updatedById);
+
+                if (active) {
+                    setNoteInfo({ createdBy, updatedBy });
+                }
+            } catch (error) {
+                if (active) {
+                    setNoteInfo({
+                        createdBy: 'Unknown user',
+                        updatedBy: 'Unknown user'
+                    });
+                }
+            }
+        }
+
+        loadNoteInfo();
+
+        return () => {
+            active = false;
+        };
+    }, [createdById, updatedById]);
+
     async function handleSave() {
         if (!note || saveDisabled) {
             return;
@@ -112,6 +155,21 @@ export default function NoteDetailScreen({ route, navigation }) {
         } finally {
             setSaving(false);
         }
+    }
+
+    function formatDate(timestamp) {
+        if (!timestamp) {
+            return 'Pending';
+        }
+
+        return timestamp.toDate().toLocaleString('en-GB', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false
+        });
     }
 
     function handleDelete() {
@@ -168,7 +226,7 @@ export default function NoteDetailScreen({ route, navigation }) {
     return (
         <KeyboardAvoidingView
             style={styles.screen}
-            behavior="padding"
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
             <ScrollView
                 style={styles.scroll}
@@ -176,17 +234,19 @@ export default function NoteDetailScreen({ route, navigation }) {
                 keyboardShouldPersistTaps="handled"
             >
                 <View style={styles.note}>
-                    <TextInput
-                        style={styles.title}
-                        value={title}
-                        onChangeText={(value) =>
-                            setTitleDraft(value === note.title ? null : value)
-                        }
-                        placeholder="Title"
-                        placeholderTextColor="#8C8075"
-                        editable={!saving}
-                        multiline
-                    />
+                    <View>
+                        <TextInput
+                            style={styles.title}
+                            value={title}
+                            onChangeText={(value) =>
+                                setTitleDraft(value === note.title ? null : value)
+                            }
+                            placeholder="Title"
+                            placeholderTextColor="#8C8075"
+                            editable={!saving}
+                            multiline
+                        />
+                    </View>
 
                     <TagPicker
                         noteId={noteId}
@@ -238,6 +298,18 @@ export default function NoteDetailScreen({ route, navigation }) {
                         Delete note
                     </Text>
                 </Pressable>
+
+                {noteInfo && (
+                    <View style={styles.noteMetadata}>
+                        <Text style={styles.metadataText}>
+                            Created by {noteInfo.createdBy} · {formatDate(note.createdAt)}
+                        </Text>
+
+                        <Text style={styles.metadataText}>
+                            Last edited by {noteInfo.updatedBy} · {formatDate(note.updatedAt)}
+                        </Text>
+                    </View>
+                )}
             </ScrollView>
 
             <View style={[
@@ -341,6 +413,7 @@ const styles = StyleSheet.create({
     saveShadow: {
         backgroundColor: colors.border,
         borderRadius: 12,
+        overflow: 'hidden',
         paddingRight: 3,
         paddingBottom: 4,
     },
@@ -386,6 +459,15 @@ const styles = StyleSheet.create({
     message: {
         color: colors.text,
         fontSize: 14,
+        textAlign: 'center',
+    },
+    noteMetadata: {
+        alignItems: 'center',
+        gap: 3,
+    },
+    metadataText: {
+        fontSize: 12,
+        color: '#786C62',
         textAlign: 'center',
     },
 });

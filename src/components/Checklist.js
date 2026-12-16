@@ -218,7 +218,6 @@ export default function Checklist({ noteId, busy, onSavingChange }) {
                     onSubmitEditing={handleAddItem}
                     returnKeyType="send"
                     submitBehavior="submit"
-                    editable={!busy}
                 />
             </View>
         </View>
