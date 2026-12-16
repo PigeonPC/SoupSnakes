@@ -1,0 +1,116 @@
+rules_version = '2';
+
+service cloud.firestore {
+    match /databases/{database}/documents {
+
+        function isRoomMember() {
+            return request.auth != null &&
+                request.auth.uid in get(
+                    /databases/$(database)/documents/rooms/soupsnakes
+                ).data.memberIds;
+        }
+
+        match /rooms/soupsnakes {
+            allow get: if isRoomMember();
+
+            match /tags/{tagId} {
+                allow read: if isRoomMember();
+
+                allow create, update: if isRoomMember()
+                    && request.resource.data.keys().hasOnly(['name', 'color'])
+                    && request.resource.data.name is string
+                    && request.resource.data.name.size() > 0
+                    && request.resource.data.name.size() <= 40
+                    && request.resource.data.color is string
+                    && request.resource.data.color.matches('^#[0-9A-Fa-f]{6}$');
+
+                allow delete: if isRoomMember();
+            }
+
+            match /notes/{noteId} {
+                allow read: if isRoomMember();
+
+                allow create: if isRoomMember()
+                    && request.resource.data.keys().hasOnly([
+                        'title',
+                        'text',
+                        'tagIds',
+                        'favoritedBy',
+                        'imagePaths',
+                        'createdBy',
+                        'createdAt',
+                        'updatedBy',
+                        'updatedAt'
+                    ])
+                    && request.resource.data.title is string
+                    && request.resource.data.title.size() > 0
+                    && request.resource.data.text is string
+                    && request.resource.data.tagIds == []
+                    && request.resource.data.favoritedBy == []
+                    && request.resource.data.imagePaths == []
+                    && request.resource.data.createdBy == request.auth.uid
+                    && request.resource.data.updatedBy == request.auth.uid
+                    && request.resource.data.createdAt == request.time
+                    && request.resource.data.updatedAt == request.time;
+
+                allow update: if isRoomMember()
+                    && request.resource.data.diff(resource.data).affectedKeys()
+                        .hasOnly(['title', 'text', 'tagIds', 'updatedBy', 'updatedAt'])
+                    && request.resource.data.title is string
+                    && request.resource.data.title.size() > 0
+                    && request.resource.data.text is string
+                    && request.resource.data.tagIds is list
+                    && request.resource.data.updatedBy == request.auth.uid
+                    && request.resource.data.updatedAt == request.time;
+
+                allow delete: if isRoomMember();
+
+                match /items/{itemId} {
+
+                    function validItem() {
+                        return request.resource.data.keys()
+                            .hasOnly(['text', 'checked', 'position'])
+                            && request.resource.data.text is string
+                            && request.resource.data.text.size() > 0
+                            && request.resource.data.checked is bool
+                            && request.resource.data.position is int
+                            && request.resource.data.position >= 0;
+                    }
+
+                    function noteUpdatedTogether() {
+                        let note = getAfter(
+                            /databases/$(database)/documents/rooms/soupsnakes/notes/$(noteId)
+                        );
+
+                        return note.data.updatedBy == request.auth.uid
+                            && note.data.updatedAt == request.time;
+                    }
+
+                    allow read: if isRoomMember()
+                        && exists(
+                            /databases/$(database)/documents/rooms/soupsnakes/notes/$(noteId)
+                        );
+
+                    allow create, update: if isRoomMember()
+                        && validItem()
+                        && noteUpdatedTogether();
+
+                    allow delete: if isRoomMember()
+                        && (
+                            !existsAfter(
+                                /databases/$(database)/documents/rooms/soupsnakes/notes/$(noteId)
+                            )
+                            || noteUpdatedTogether()
+                        );
+                }
+            }
+        }
+
+        match /users/{userId} {
+            allow get: if isRoomMember() &&
+                userId in get(
+                    /databases/$(database)/documents/rooms/soupsnakes
+                ).data.memberIds;
+        }
+    }
+}
